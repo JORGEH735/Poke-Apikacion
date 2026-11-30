@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.gioro.pokeapicacion.BuildConfig
 import com.gioro.pokeapicacion.data.PokemonRepository
 import com.gioro.pokeapicacion.data.local.model.ChatMessage
+import com.gioro.pokeapicacion.data.local.relation.PopulatedPokemon
 import com.google.ai.client.generativeai.GenerativeModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,16 +18,19 @@ class AssistantViewModel(private val repository: PokemonRepository) : ViewModel(
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages = _messages.asStateFlow()
 
-    val myApiKey = BuildConfig.API_KEY
     private val _isLoading = MutableStateFlow(false)
     val isLoading = _isLoading.asStateFlow()
 
+    private val myApiKey = BuildConfig.API_Key
+
     private var allPokemonNames: List<String> = emptyList()
 
-    private val geminiModel = GenerativeModel(
-        modelName = "gemini-2.5-flash",
-        apiKey = myApiKey
-    )
+    private val geminiModel by lazy {
+        GenerativeModel(
+            modelName = "gemini-2.5-flash",
+            apiKey = myApiKey
+        )
+    }
 
     init {
         viewModelScope.launch {
@@ -34,9 +38,11 @@ class AssistantViewModel(private val repository: PokemonRepository) : ViewModel(
                 allPokemonNames = list.map { it.pokemon.name.lowercase() }
             }
         }
-        addBotMessage("¡Hola! Soy tu Pokédex IA Híbrida.\n\n" +
-                "1. Pregúntame datos técnicos (peso, altura) y te responderé offline.\n" +
-                "2. Pregúntame ubicaciones o estrategias y consultaré a la nube.")
+        addBotMessage(
+            "¡Hola! Soy tu Pokédex IA Híbrida.\n\n" +
+                    "1. Pregúntame datos técnicos (peso, altura) y te responderé offline.\n" +
+                    "2. Pregúntame ubicaciones o estrategias y consultaré a la nube."
+        )
     }
 
     fun sendMessage(text: String) {
@@ -71,6 +77,15 @@ class AssistantViewModel(private val repository: PokemonRepository) : ViewModel(
     }
 
     private suspend fun callGeminiCloud(query: String) {
+        if (myApiKey.isBlank() || myApiKey == "SIN_CLAVE") {
+            addBotMessage(
+                "La búsqueda con IA no está disponible porque no se ha configurado una API Key. " +
+                        "Puedes seguir consultando datos locales (peso, altura, tipo o habilidades)."
+            )
+            _isLoading.value = false
+            return
+        }
+
         try {
             val prompt = """
                 Actúa como un experto profesor Pokémon. Responde a la siguiente pregunta del usuario: "$query".
@@ -88,14 +103,16 @@ class AssistantViewModel(private val repository: PokemonRepository) : ViewModel(
             } ?: addBotMessage("La IA no devolvió respuesta.")
 
         } catch (e: Exception) {
-            addBotMessage("Error de conexión con la IA: ${e.localizedMessage}. Intenta preguntar algo básico sobre un Pokémon de tu equipo.")
+            addBotMessage("Error de conexión con la IA: ${e.localizedMessage} \n Intenta preguntar algo básico sobre un Pokémon de tu equipo.")
         } finally {
             _isLoading.value = false
         }
     }
 
-    private fun respondWithLocalData(query: String, data: com.gioro.pokeapicacion.data.local.relation.PopulatedPokemon) {
-        val name = data.pokemon.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
+    private fun respondWithLocalData(query: String, data: PopulatedPokemon) {
+        val name = data.pokemon.name.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
+        }
 
         val responseText = when {
             query.contains("pesa") || query.contains("peso") || query.contains("weight") -> {

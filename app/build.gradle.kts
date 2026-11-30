@@ -99,6 +99,10 @@ dependencies {
 
     implementation(libs.generativeai)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
+}
 
+secrets {
+    propertiesFileName = "local.properties"
 
+    defaultPropertiesFileName = "secrets.defaults.properties"
 }

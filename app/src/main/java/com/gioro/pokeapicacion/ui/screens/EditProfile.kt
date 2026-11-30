@@ -103,7 +103,6 @@ fun EditProfile(
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        // Usamos un icono más apropiado
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Add Photo",
@@ -167,7 +166,6 @@ fun EditProfile(
                         }
 
                         prefs.saveUser(name, savedImageString)
-                        // Ahora estas funciones existen y los tipos coinciden (Int)
                         prefs.saveThemeColor(selectedColor)
                         onSave(selectedColor)
                         onDismiss()
